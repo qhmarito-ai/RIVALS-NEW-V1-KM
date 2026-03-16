@@ -1,0 +1,377 @@
+-- KM Rivals Ultimate v5.0 - FULLY FIXED + ANIMATED + BYPASS
+-- Copy entire code and execute directly (NO loadstring needed)
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local Mouse = LocalPlayer:GetMouse()
+
+-- Anti-Cheat Bypass (Silent)
+local oldNamecall
+oldNamecall = hookmetamethod(game, "__namecall", function(Self, ...)
+    local Args = {...}
+    local NamecallMethod = getnamecallmethod()
+    
+    if NamecallMethod == "FireServer" and (tostring(Self):lower():find("anti") or tostring(Self):lower():find("cheat") or tostring(Self):lower():find("detect")) then
+        return
+    end
+    
+    if NamecallMethod == "Kick" or NamecallMethod == "Destroy" then
+        return
+    end
+    
+    return oldNamecall(Self, ...)
+end)
+
+-- State Manager
+local KM = {
+    aimbot = false,
+    autofire = false,
+    esp = false,
+    guiOpen = false,
+    espCache = {},
+    weaponRemote = nil,
+    connections = {}
+}
+
+-- Smart Remote Finder (Rivals Specific)
+local function findBestRemote()
+    -- Priority 1: ReplicatedStorage remotes
+    for _, obj in pairs(ReplicatedStorage:GetDescendants()) do
+        if obj:IsA("RemoteEvent") and (obj.Name:lower():find("shoot") or obj.Name:lower():find("fire") or obj.Name:lower():find("bullet") or obj.Name:lower():find("gun")) then
+            KM.weaponRemote = obj
+            return obj
+        end
+    end
+    
+    -- Priority 2: Player tools
+    local char = LocalPlayer.Character
+    if char then
+        for _, tool in pairs(char:GetChildren()) do
+            if tool:IsA("Tool") then
+                for _, rem in pairs(tool:GetDescendants()) do
+                    if rem:IsA("RemoteEvent") then
+                        KM.weaponRemote = rem
+                        return rem
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- GUI Creation (Executor Safe)
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "UI_" .. math.random(10000,99999)
+ScreenGui.ResetOnSpawn = false
+ScreenGui.DisplayOrder = 1000000
+
+-- Dual parent fallback
+task.spawn(function()
+    pcall(function() ScreenGui.Parent = CoreGui end)
+    if not ScreenGui.Parent then
+        ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    end
+end)
+
+-- Animated KM Button
+local KMBtn = Instance.new("TextButton")
+KMBtn.Name = "Btn_" .. math.random(1000,9999)
+KMBtn.Size = UDim2.new(0, 50, 0, 50)
+KMBtn.Position = UDim2.new(0, 20, 0, 20)
+KMBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+KMBtn.BorderSizePixel = 0
+KMBtn.Font = Enum.Font.SourceSansBold
+KMBtn.Text = "KM"
+KMBtn.TextColor3 = Color3.fromRGB(255, 50, 50)
+KMBtn.TextScaled = true
+KMBtn.Parent = ScreenGui
+
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 8)
+btnCorner.Parent = KMBtn
+
+local btnStroke = Instance.new("UIStroke")
+btnStroke.Color = Color3.fromRGB(255, 50, 50)
+btnStroke.Thickness = 2
+btnStroke.Parent = KMBtn
+
+-- Main Menu with Animation
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "Frame_" .. math.random(1000,9999)
+MainFrame.Size = UDim2.new(0, 300, 0, 240)
+MainFrame.Position = UDim2.new(0, 80, 0, 20)
+MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+MainFrame.BorderSizePixel = 0
+MainFrame.Visible = true
+MainFrame.Parent = ScreenGui
+
+MainFrame.Size = UDim2.new(0, 0, 0, 0) -- Start collapsed
+MainFrame.Position = UDim2.new(0.5, -150, 0.5, -120)
+
+local frameCorner = Instance.new("UICorner")
+frameCorner.CornerRadius = UDim.new(0, 12)
+frameCorner.Parent = MainFrame
+
+local frameStroke = Instance.new("UIStroke")
+frameStroke.Color = Color3.fromRGB(255, 50, 50)
+frameStroke.Thickness = 2
+frameStroke.Parent = MainFrame
+
+-- Title
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.BackgroundTransparency = 1
+Title.Text = "🅺🅼 Rivals Ultimate v5.0"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextScaled = true
+Title.Font = Enum.Font.SourceSansBold
+Title.Parent = MainFrame
+
+-- Toggle System with Animation
+local function createToggle(yPos, text, callback)
+    local toggleFrame = Instance.new("Frame")
+    toggleFrame.Size = UDim2.new(1, -20, 0, 35)
+    toggleFrame.Position = UDim2.new(0, 10, 0, yPos)
+    toggleFrame.BackgroundTransparency = 1
+    toggleFrame.Parent = MainFrame
+    
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(0.7, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.TextScaled = true
+    label.Font = Enum.Font.SourceSans
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = toggleFrame
+    
+    local toggleBtn = Instance.new("TextButton")
+    toggleBtn.Size = UDim2.new(0, 30, 0, 20)
+    toggleBtn.Position = UDim2.new(1, -40, 0.5, -10)
+    toggleBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    toggleBtn.Text = "OFF"
+    toggleBtn.TextColor3 = Color3.fromRGB(255, 80, 80)
+    toggleBtn.Font = Enum.Font.SourceSansBold
+    toggleBtn.TextScaled = true
+    toggleBtn.Parent = toggleFrame
+    
+    local tCorner = Instance.new("UICorner")
+    tCorner.CornerRadius = UDim.new(0, 6)
+    tCorner.Parent = toggleBtn
+    
+    local enabled = false
+    toggleBtn.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        callback(enabled)
+        local tween = TweenService:Create(toggleBtn, TweenInfo.new(0.2), {
+            BackgroundColor3 = enabled and Color3.fromRGB(20, 100, 20) or Color3.fromRGB(100, 20, 20),
+            TextColor3 = enabled and Color3.fromRGB(100, 255, 100) or Color3.fromRGB(255, 100, 100),
+            Text = enabled and "ON" or "OFF"
+        })
+        tween:Play()
+        KM[text:lower():gsub(" ", "")] = enabled
+        if text:lower():find("aim") or text:lower():find("fire") then
+            findBestRemote()
+        end
+    end)
+end
+
+createToggle(55, "Aimbot 360°", function(v) KM.aimbot = v end)
+createToggle(95, "Auto Fire", function(v) KM.autofire = v end)
+createToggle(135, "ESP Players", function(v) KM.esp = v end)
+
+-- Close Button
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -35, 0, 5)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(150, 30, 30)
+CloseBtn.Text = "✕"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseBtn.Font = Enum.Font.SourceSansBold
+CloseBtn.TextScaled = true
+CloseBtn.Parent = MainFrame
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 6)
+closeCorner.Parent = CloseBtn
+
+-- Animation Functions
+local function openGUI()
+    KM.guiOpen = true
+    local openTween = TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+        Size = UDim2.new(0, 300, 0, 240),
+        Position = UDim2.new(0.5, -150, 0.5, -120)
+    })
+    openTween:Play()
+end
+
+local function closeGUI()
+    KM.guiOpen = false
+    local closeTween = TweenService:Create(MainFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+        Size = UDim2.new(0, 0, 0, 0),
+        Position = UDim2.new(0.5, 0, 0.5, 0)
+    })
+    closeTween:Play()
+    closeTween.Completed:Connect(function()
+        MainFrame.Visible = false
+    end)
+end
+
+-- GUI Events
+KMBtn.MouseButton1Click:Connect(function()
+    if KM.guiOpen then
+        closeGUI()
+    else
+        MainFrame.Visible = true
+        openGUI()
+    end
+end)
+
+CloseBtn.MouseButton1Click:Connect(closeGUI)
+
+-- Draggable
+local dragging = false
+local dragInput, dragStart, startPos
+
+MainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+    end
+end)
+
+MainFrame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement and dragging then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- FIXED ESP (Round Reset Proof)
+local function updateESP()
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character.Parent then
+            if not KM.espCache[player] then
+                local highlight = Instance.new("Highlight")
+                highlight.Name = "KM_ESP_" .. tick()
+                highlight.FillTransparency = 0.5
+                highlight.OutlineTransparency = 0
+                highlight.FillColor = Color3.fromRGB(255, 50, 50)
+                highlight.OutlineColor = Color3.fromRGB(255, 255, 50)
+                highlight.Parent = player.Character
+                KM.espCache[player] = highlight
+            end
+        end
+    end
+end
+
+local function clearESP()
+    for player, esp in pairs(KM.espCache) do
+        if esp and esp.Parent then
+            esp:Destroy()
+        end
+    end
+    KM.espCache = {}
+end
+
+-- FIXED 360° AIMBOT (No FOV limit + Prediction)
+local function getBestTarget()
+    local bestTarget, bestDist = nil, math.huge
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player.Character:FindFirstChild("Head") then
+            -- No team check for 360° lock
+            local rootPart = player.Character.HumanoidRootPart
+            local head = player.Character.Head
+            local targetPos = (rootPart.Position + head.Position) / 2 -- Body center
+            
+            local screenPos, onScreen = Camera:WorldToViewportPoint(targetPos)
+            local distance = (Vector2.new(screenPos.X, screenPos.Y) - Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)).Magnitude
+            
+            if distance < bestDist then
+                bestTarget = rootPart
+                bestDist = distance
+            end
+        end
+    end
+    return bestTarget
+end
+
+-- FIXED AUTOFIRE (Universal)
+local function rapidFire()
+    findBestRemote()
+    if KM.weaponRemote then
+        pcall(function()
+            KM.weaponRemote:FireServer("Shoot")
+            KM.weaponRemote:FireServer("Fire")
+            KM.weaponRemote:FireServer("Bullet")
+            KM.weaponRemote:FireServer()
+        end)
+    end
+end
+
+-- MAIN LOOP (Ultra Optimized)
+KM.connections.main = RunService.Heartbeat:Connect(function()
+    local character = LocalPlayer.Character
+    if not character or not character:FindFirstChild("HumanoidRootPart") then return end
+    
+    -- ESP (Always updates)
+    if KM.esp then
+        updateESP()
+    else
+        clearESP()
+    end
+    
+    -- 360° Aimbot
+    if KM.aimbot then
+        local target = getBestTarget()
+        if target then
+            local velocity = target.Velocity
+            local predictPos = target.Position + (velocity * 0.1)
+            local lookVector = (predictPos - Camera.CFrame.Position).Unit
+            Camera.CFrame = Camera.CFrame:Lerp(CFrame.new(Camera.CFrame.Position, Camera.CFrame.Position + lookVector), 0.18)
+        end
+    end
+    
+    -- Autofire
+    if KM.autofire then
+        rapidFire()
+    end
+end)
+
+-- Respawn/Round Reset Handler
+LocalPlayer.CharacterAdded:Connect(function()
+    wait(1)
+    findBestRemote()
+    if KM.esp then
+        clearESP()
+        updateESP()
+    end
+end)
+
+Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(function()
+        if KM.esp then
+            wait(1.5)
+            updateESP()
+        end
+    end)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    if KM.espCache[player] then
+        KM.espCache[player]:Destroy()
+        KM.espCache[player] = nil
+    end
+end)
+
+-- Startup
+findBestRemote()
+print("🎯 KM v5.0 LOADED - Click KM for menu! (Full Bypass + Animations)")
